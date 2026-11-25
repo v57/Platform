@@ -77,11 +77,12 @@ public struct PlatformPlayerError: Error, LocalizedError, Sendable {
 }
 
 /// Plays a media file or URL: transport, volume, rate, audio and subtitle tracks, and the picture through
-/// `PlatformVideoView`. AVFoundation (AVPlayer) on Apple platforms, GStreamer (playbin) on Linux.
+/// `PlatformVideoView`. AVFoundation (AVPlayer) on Apple platforms, GStreamer (playbin) on
+/// Linux, Media Foundation (the Media Engine) on Windows.
 ///
 /// Driven from the main actor; report changes through `onEvent`.
 @MainActor public final class PlatformPlayer {
-  /// The engine behind this build ("AVFoundation", "GStreamer").
+  /// The engine behind this build ("AVFoundation", "GStreamer", "Media Foundation").
   public static var engineName: String { Engine.name }
   /// The engine's version ("GStreamer 1.24.2"; the OS version on Apple platforms).
   public static var engineVersion: String { Engine.version }

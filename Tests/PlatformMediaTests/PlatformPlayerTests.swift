@@ -40,4 +40,41 @@ import Testing
     player.stop()
     #expect(player.state == .idle)
   }
+
+  /// `PLATFORM_MEDIA_MULTIAUDIO_FILE` (two audio tracks): the second track stays selected while it plays, whatever
+  /// the engine reports while switching.
+  @Test(.enabled(if: ProcessInfo.processInfo.environment["PLATFORM_MEDIA_MULTIAUDIO_FILE"] != nil))
+  func switchesTheAudioTrack() async throws {
+    let path = ProcessInfo.processInfo.environment["PLATFORM_MEDIA_MULTIAUDIO_FILE"]!
+    let player = PlatformPlayer()
+    player.isMuted = true
+    try await player.open(URL(fileURLWithPath: path))
+    #expect(player.audioTracks.count == 2)
+    #expect(player.audioTrackID == 0)
+    player.play()
+    player.selectAudioTrack(1)
+    try await Task.sleep(for: .seconds(1.5))
+    #expect(player.audioTrackID == 1)
+    #expect(player.state == .playing)
+    #expect(player.position > 0.5)
+    player.stop()
+  }
+
+  /// After the end, a seek stays paused where it lands (the engine doesn't play on).
+  @Test(.enabled(if: ProcessInfo.processInfo.environment["PLATFORM_MEDIA_MULTIAUDIO_FILE"] != nil))
+  func staysPausedAfterSeekingFromTheEnd() async throws {
+    let path = ProcessInfo.processInfo.environment["PLATFORM_MEDIA_MULTIAUDIO_FILE"]!
+    let player = PlatformPlayer()
+    player.isMuted = true
+    try await player.open(URL(fileURLWithPath: path))
+    player.seek(to: player.duration - 0.5, exact: true)
+    player.play()
+    try await Task.sleep(for: .seconds(2))
+    #expect(player.state == .ended)
+    player.seek(to: 2, exact: true)
+    try await Task.sleep(for: .seconds(1.5))
+    #expect(player.state == .paused)
+    #expect(abs(player.position - 2) < 0.3)
+    player.stop()
+  }
 }

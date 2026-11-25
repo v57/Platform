@@ -274,61 +274,6 @@
     }
   }
 
-  /// The picture `PlatformVideoView` draws on Linux: the newest frame and its display aspect.
-  @MainActor @Observable final class PlatformVideoOutput {
-    var frame: CGImage?
-    var aspect: CGFloat = 16 / 9
-  }
-
-  /// Takes frames on GStreamer's streaming thread and publishes the newest one on the main queue (frames that
-  /// arrive while one is waiting replace it).
-  final class FrameReceiver: @unchecked Sendable {
-    private let lock = NSLock()
-    private var pending: (CGImage, CGFloat)?
-    private var scheduled = false
-    private var generation = 0
-    @MainActor weak var output: PlatformVideoOutput?
-
-    func receive(_ data: UnsafePointer<UInt8>, width: Int, height: Int, stride: Int, aspect: CGFloat) {
-      let bytes = Data(bytes: data, count: stride * height)
-      guard let provider = CGDataProvider(data: bytes),
-        let image = CGImage(
-          width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: stride,
-          space: CGColorSpaceCreateDeviceRGB(),
-          bitmapInfo: CGBitmapInfo(
-            rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),
-          provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
-      else { return }
-      let generation: Int? = lock.withLock {
-        pending = (image, aspect)
-        guard !scheduled else { return nil }
-        scheduled = true
-        return self.generation
-      }
-      guard let generation else { return }
-      DispatchQueue.main.async { [self] in
-        let frame: (CGImage, CGFloat)? = lock.withLock {
-          scheduled = false
-          defer { pending = nil }
-          return generation == self.generation ? pending : nil
-        }
-        guard let frame else { return }
-        MainActor.assumeIsolated {
-          output?.frame = frame.0
-          if output?.aspect != frame.1 { output?.aspect = frame.1 }
-        }
-      }
-    }
-
-    /// Drops a frame still on its way (the pipeline was torn down).
-    func reset() {
-      lock.withLock {
-        generation += 1
-        pending = nil
-      }
-    }
-  }
-
   private let frameCallback: pm_frame_callback = { context, data, width, height, stride, parN, parD in
     guard let context, let data, width > 0, height > 0 else { return }
     let receiver = Unmanaged<FrameReceiver>.fromOpaque(context).takeUnretainedValue()

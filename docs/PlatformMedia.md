@@ -2,12 +2,12 @@
 
 A media player with its video view, and the system's Now Playing controls. Part of [Platform](../README.md).
 
-<!-- platforms: macos ios linux windows=planned android=planned -->
+<!-- platforms: macos ios linux windows android=planned -->
 
 ## Purpose
 
 `PlatformMedia` replaces AVFoundation's `AVPlayer` and `AVPlayerLayer` and MediaPlayer's `MPNowPlayingInfoCenter` and
-`MPRemoteCommandCenter` with one API an app can use on the Mac, iPhone and Linux: open a file or URL, control playback,
+`MPRemoteCommandCenter` with one API an app can use on the Mac, iPhone, Linux and Windows: open a file or URL, control playback,
 pick audio and subtitle tracks, show the picture in SwiftUI, and take the media keys.
 
 It is not an editor, a transcoder or a capture API (see [PlatformCamera](PlatformCamera.md)), and it has no playlist:
@@ -62,7 +62,7 @@ arrives.
 - `timeInterval`: how often `.time` events come while playing (default 0.25 s).
 - `onEvent`: called on the main actor with a `PlatformPlayerEvent`: `.state`, `.time`, `.media` (duration or tracks
   changed), `.videoSize`, `.ended`, `.failed(String)`.
-- `PlatformPlayer.engineName` ("AVFoundation", "GStreamer") and `engineVersion`.
+- `PlatformPlayer.engineName` ("AVFoundation", "GStreamer", "Media Foundation") and `engineVersion`.
 
 ### Video view
 
@@ -82,7 +82,8 @@ arrives.
 |---|---|---|
 | macOS, iOS / iPadOS | AVFoundation: `AVPlayer`, shown on an `AVPlayerLayer` | `MPNowPlayingInfoCenter`, `MPRemoteCommandCenter` |
 | Linux | GStreamer's `playbin`; an appsink hands BGRx frames to the view as images | an MPRIS server on the session bus (`org.mpris.MediaPlayer2.<name>.instance<pid>`) through GIO |
-| Windows, Android | none | none |
+| Windows | Media Foundation's Media Engine (`IMFMediaEngine`) in frame-server mode on Direct3D 11 (WARP without a GPU); a thread copies each new frame to the view as BGRA images | none yet |
+| Android | none | none |
 
 ## Platform notes
 
@@ -92,8 +93,12 @@ arrives.
   `gstreamer1.0-plugins-good`, `gstreamer1.0-plugins-bad` and `gstreamer1.0-libav` for the codecs. A desktop without a
   session bus doesn't see Now Playing; nothing fails. The video view comes from v57/SwiftUI on Linux (GitHub's `main`,
   or `../SwiftUI` with `V57_LOCAL=1`).
-- **Windows, Android**: no player engine yet. `PlatformPlayer` has no engine to compile against there, so the library
-  doesn't build on those platforms yet.
+- **Windows**: Media Foundation is part of Windows; the internal `CMediaFoundation` target (C++ over COM) links the
+  Windows SDK's `mfplat`, `d3d11` and friends, so nothing ships beside the app. It plays what Windows has decoders for:
+  MP4, MKV, MOV, AVI, MP3, FLAC… with H.264, AAC, MP3, AC-3 and FLAC built in; HEVC, VP9 and AV1 need Microsoft's codec
+  extensions from the Store (the error says so). Subtitle tracks aren't listed yet, and Now Playing does nothing yet
+  (the System Media Transport Controls would be its backend).
+- **Android**: no player engine yet, so the library doesn't build there.
 
 ## Testing
 
@@ -103,9 +108,11 @@ PLATFORM_MEDIA_TEST_FILE=~/Movies/sample.mp4 swift test --filter PlatformMediaTe
 ```
 
 Without `PLATFORM_MEDIA_TEST_FILE` only the failure test runs (a file that can't be played). With it, the test opens
-the file, checks its length and video track, and plays it muted for a moment.
+the file, checks its length and video track, and plays it muted for a moment. `PLATFORM_MEDIA_MULTIAUDIO_FILE` (a file
+with two audio tracks, e.g. Player's `Tests/Corpus/h264-multiaudio.mkv`; not on Apple platforms, which can't open MKV)
+adds switching the audio track while it plays, and a seek from the end that stays paused.
 
 ## Related
 
-- [SwiftUI](../../SwiftUI/docs/SwiftUI.md): `PlatformVideoView` off Apple platforms (Linux).
+- [SwiftUI](../../SwiftUI/docs/SwiftUI.md): `PlatformVideoView` off Apple platforms (Linux, Windows).
 - [Platform](../README.md): the library table, one `Platform<Feature>` library per feature.

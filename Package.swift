@@ -32,8 +32,9 @@ targets += [
 products += [.library(name: "PlatformSystem", targets: ["PlatformSystem"])]
 
 // Media: a player engine (open, transport, rate, volume, audio and subtitle tracks, time and end events) and its
-// SwiftUI video view, on AVFoundation on Apple platforms and GStreamer (playbin) on Linux; and Now Playing (the media
-// keys and the system's media controls) on MediaPlayer, or MPRIS over D-Bus on Linux.
+// SwiftUI video view, on AVFoundation on Apple platforms, GStreamer (playbin) on Linux and Media Foundation on
+// Windows; and Now Playing (the media keys and the system's media controls) on MediaPlayer, or MPRIS over D-Bus on
+// Linux.
 targets += [
   .target(name: "PlatformMedia", swiftSettings: library),
   .testTarget(name: "PlatformMediaTests", dependencies: ["PlatformMedia"], swiftSettings: library),
@@ -147,6 +148,18 @@ for target in package.targets where ["PlatformMedia", "PlatformWeb", "PlatformCa
 for target in package.targets where target.name == "PlatformLanguages" {
   target.dependencies.append(.product(name: "CryptoKit", package: "SwiftUI"))
 }
+#endif
+#if os(Windows)
+// Media Foundation's Media Engine for PlatformMedia (C++ over COM, frames through Direct3D 11): part of Windows, the
+// Windows SDK has its headers and libraries.
+package.targets.append(
+  .target(
+    name: "CMediaFoundation",
+    linkerSettings: ["mfplat", "mfuuid", "d3d11", "dxgi", "ole32", "oleaut32", "propsys"].map { .linkedLibrary($0) }))
+for target in package.targets where target.name == "PlatformMedia" {
+  target.dependencies.append("CMediaFoundation")
+}
+package.cxxLanguageStandard = .cxx17
 #endif
 #if os(Linux)
 // GStreamer for PlatformMedia (`apt install libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev`, plus

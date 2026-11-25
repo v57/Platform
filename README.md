@@ -16,7 +16,7 @@ with `V57_LOCAL=1`).
 | [PlatformKit](docs/PlatformKit.md) | The platform a build runs on | macOS, iOS, Linux, Windows | `import PlatformKit` |
 | [PlatformPower](docs/PlatformPower.md) | Battery, sleep assertions, whether someone uses the device (IOKit, UIDevice) | macOS; iOS and Linux partial (no presence) | `import PlatformPower` |
 | [PlatformSystem](docs/PlatformSystem.md) | Device name, model, CPU, memory, storage, heat, CPU load, network kind | macOS, iOS, Linux | `import PlatformSystem` |
-| [PlatformMedia](docs/PlatformMedia.md) | Media player and video view, Now Playing (AVFoundation, MediaPlayer) | macOS, iOS, Linux | `import PlatformMedia` |
+| [PlatformMedia](docs/PlatformMedia.md) | Media player and video view, Now Playing (AVFoundation, MediaPlayer) | macOS, iOS, Linux, Windows | `import PlatformMedia` |
 | [PlatformDiskUsage](docs/PlatformDiskUsage.md) | Disk usage counting hard links and clones once, duplicate files as clones, file access | macOS, iOS; Linux and Windows partial (no clones) | `import PlatformDiskUsage` |
 | [PlatformLanguageModel](docs/PlatformLanguageModel.md) | The system's on-device language model (Foundation Models) | macOS 26, iOS 26 | `import PlatformLanguageModel` |
 | [PlatformImage](docs/PlatformImage.md) | Image file sizes, thumbnails, PNG and JPEG writing (ImageIO) | macOS, iOS, Linux | `import PlatformImage` |
@@ -30,9 +30,9 @@ with `V57_LOCAL=1`).
 | [PlatformLanguages](docs/PlatformLanguages.md) | Translations downloaded on request, checked, and used by the app's lookups | macOS, iOS, Linux, Windows | `import PlatformLanguages` |
 
 Where a platform isn't listed, the library has a fallback that says it can't (`isAvailable` or `isSupported` false,
-`nil`, or an error); not every fallback has been built on Windows yet, and PlatformMedia has no Windows or Android
-engine at all. Android is not built or tested for any library. The
-internal targets `CFTS`, `CGStreamer`, `CGio`, `CGdkPixbuf`, `CWebKitGtk` and `CAvahi` are Linux system-library
-wrappers the libraries use; apps don't import them.
+`nil`, or an error); not every fallback has been built on Windows yet, and PlatformMedia has no Android engine.
+Android is not built or tested for any library. The internal targets `CFTS`, `CGStreamer`, `CGio`, `CGdkPixbuf`,
+`CWebKitGtk` and `CAvahi` are Linux system-library wrappers the libraries use, and `CMediaFoundation` is PlatformMedia's
+Windows engine; apps don't import them.
 
 Run one library's tests with `swift test --filter <Library>Tests`.

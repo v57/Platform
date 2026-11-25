@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The picture of a `PlatformPlayer`, fitted in the view on black (letterboxed). An AVPlayerLayer on Apple
-/// platforms; on Linux the frames GStreamer decodes, drawn as images.
+/// platforms; on Linux and Windows the frames GStreamer or Media Foundation decodes, drawn as images.
 public struct PlatformVideoView: View {
   let player: PlatformPlayer
 
