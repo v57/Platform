@@ -179,6 +179,9 @@
           report?(.seeked)
         }
       } else if type == GST_MESSAGE_EOS {
+        // The pipeline stays in PLAYING at the end, so a seek from there would play on while PlatformPlayer shows it
+        // paused: pause it.
+        gst_element_set_state(playbin, GST_STATE_PAUSED)
         report?(.ended)
       } else if type == GST_MESSAGE_ERROR {
         let text = pm_message_error(message)
