@@ -6,6 +6,9 @@ import Foundation
   import ImageIO
   import UniformTypeIdentifiers
   import Vision
+#elseif canImport(CoreGraphics)
+  // v57/SwiftUI's CoreGraphics off Apple platforms (bitmap images and a PNG encoder).
+  import CoreGraphics
 #endif
 
 /// Reading photographed and scanned pages on the device: their text, where the page's corners are, and the page
@@ -233,6 +236,12 @@ public nonisolated enum PageScanner {
         destination, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
       guard CGImageDestinationFinalize(destination) else { return nil }
       return PageImage(data: output as Data, width: image.width, height: image.height)
+    }
+  #elseif canImport(CoreGraphics)
+    /// A picture the app drew (a rendered view) as a page: a PNG here, as v57/SwiftUI's CoreGraphics has no JPEG
+    /// encoder (`quality` is unused).
+    public static func page(from image: CGImage, quality: Double = 0.85) -> PageImage? {
+      PageImage(data: image._pngData(), width: image.width, height: image.height, contentType: "image/png")
     }
   #endif
 }
