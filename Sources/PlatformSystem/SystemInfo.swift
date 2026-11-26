@@ -4,6 +4,8 @@ import Foundation
 import Darwin
 #elseif canImport(Glibc)
 import Glibc
+#elseif os(Windows)
+import WinSDK
 #endif
 #if canImport(UIKit)
 import UIKit
@@ -28,6 +30,15 @@ public enum SystemInfo {
 
   /// The host name without its domain
   public static var hostName: String {
+    #if os(Windows)
+    // Foundation's hostName is "localhost" on Windows: the DNS host name as the user typed it, which Settings shows.
+    var size: DWORD = 0
+    _ = GetComputerNameExW(ComputerNamePhysicalDnsHostname, nil, &size)
+    var buffer = [WCHAR](repeating: 0, count: Int(max(size, 1)))
+    if size > 0, GetComputerNameExW(ComputerNamePhysicalDnsHostname, &buffer, &size), size > 0 {
+      return String(decoding: buffer.prefix(Int(size)), as: UTF16.self)
+    }
+    #endif
     let name = ProcessInfo.processInfo.hostName
     return name.split(separator: ".").first.map(String.init) ?? name
   }
