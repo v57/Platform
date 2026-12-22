@@ -4,6 +4,15 @@ import Testing
 @testable import PlatformMedia
 
 @MainActor struct PlatformPlayerTests {
+  /// Android's player lives on an app's Java side, which a test run from the shell doesn't have.
+  nonisolated static var hasPlayer: Bool {
+    #if os(Android)
+      false
+    #else
+      true
+    #endif
+  }
+
   @Test func startsIdle() {
     let player = PlatformPlayer()
     #expect(player.state == .idle)
@@ -12,7 +21,7 @@ import Testing
     #expect(!PlatformPlayer.engineName.isEmpty)
   }
 
-  @Test func failsOnAMissingFile() async {
+  @Test(.enabled(if: Self.hasPlayer)) func failsOnAMissingFile() async {
     let player = PlatformPlayer()
     let url = URL(fileURLWithPath: "/nonexistent/\(UUID().uuidString).mp4")
     await #expect(throws: (any Error).self) { try await player.open(url) }

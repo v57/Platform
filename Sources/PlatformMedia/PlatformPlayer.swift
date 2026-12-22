@@ -78,11 +78,11 @@ public struct PlatformPlayerError: Error, LocalizedError, Sendable {
 
 /// Plays a media file or URL: transport, volume, rate, audio and subtitle tracks, and the picture through
 /// `PlatformVideoView`. AVFoundation (AVPlayer) on Apple platforms, GStreamer (playbin) on
-/// Linux, Media Foundation (the Media Engine) on Windows.
+/// Linux, Media Foundation (the Media Engine) on Windows, the system's MediaPlayer on Android.
 ///
 /// Driven from the main actor; report changes through `onEvent`.
 @MainActor public final class PlatformPlayer {
-  /// The engine behind this build ("AVFoundation", "GStreamer", "Media Foundation").
+  /// The engine behind this build ("AVFoundation", "GStreamer", "Media Foundation", "Android MediaPlayer").
   public static var engineName: String { Engine.name }
   /// The engine's version ("GStreamer 1.24.2"; the OS version on Apple platforms).
   public static var engineVersion: String { Engine.version }
@@ -230,6 +230,8 @@ public struct PlatformPlayerError: Error, LocalizedError, Sendable {
     case seeked
     case ended
     case failed(String)
+    /// The system paused it (Android: a call, another app's sound, headphones pulled, the app left).
+    case interrupted
   }
 
   private func handle(_ event: EngineEvent) {
@@ -267,6 +269,10 @@ public struct PlatformPlayerError: Error, LocalizedError, Sendable {
         opening.resume(throwing: PlatformPlayerError(message))
       }
       send(.failed(message))
+    case .interrupted:
+      guard state == .playing else { return }
+      stopClock()
+      state = .paused
     }
   }
 

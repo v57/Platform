@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The picture of a `PlatformPlayer`, fitted in the view on black (letterboxed). An AVPlayerLayer on Apple
-/// platforms; on Linux and Windows the frames GStreamer or Media Foundation decodes, drawn as images.
+/// platforms, the system player's view on Android; on Linux and Windows the frames GStreamer or Media Foundation decodes, drawn as images.
 public struct PlatformVideoView: View {
   let player: PlatformPlayer
 
@@ -10,6 +10,8 @@ public struct PlatformVideoView: View {
   public var body: some View {
     #if canImport(AVFoundation)
       PlayerLayerView(player: player.engine.player).background(Color.black)
+    #elseif os(Android)
+      MediaView(player: player.engine.player, output: player.engine.output)
     #else
       FrameView(output: player.engine.output)
     #endif
@@ -75,6 +77,24 @@ public struct PlatformVideoView: View {
       }
     }
   #endif
+#elseif os(Android)
+  /// The player draws into its view, which has the picture's proportions; the subtitle is ours.
+  private struct MediaView: View {
+    let player: AndroidMediaPlayer
+    let output: PlatformVideoOutput
+
+    var body: some View {
+      ZStack {
+        Color.black
+        AndroidMediaView(player: player).aspectRatio(output.aspect, contentMode: .fit)
+        if !output.subtitle.isEmpty {
+          Text(output.subtitle).font(.system(size: 24, weight: .semibold)).foregroundStyle(.white)
+            .multilineTextAlignment(.center).shadow(color: .black.opacity(0.9), radius: 2)
+            .frame(maxHeight: .infinity, alignment: .bottom).padding(.horizontal, 24).padding(.bottom, 48)
+        }
+      }
+    }
+  }
 #else
   /// The newest frame, fitted: only this view re-renders per frame.
   private struct FrameView: View {
