@@ -4,6 +4,8 @@ import Foundation
   import Darwin
 #elseif os(Linux)
   import Glibc
+#elseif os(Android)
+  import Android
 #elseif os(Windows)
   import WinSDK
 #endif

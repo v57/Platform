@@ -5,6 +5,9 @@ import Foundation
 #elseif os(Linux)
   import CFTS
   import Glibc
+#elseif os(Android)
+  import Android
+  import CFTS
 #elseif os(Windows)
   import WinSDK
 #endif
@@ -116,7 +119,7 @@ public nonisolated enum DiskUsage {
     let arguments: [UnsafeMutablePointer<CChar>?] = [strdup(root), nil]
     defer { arguments.forEach { free($0) } }
     let stream = arguments.withUnsafeBufferPointer { buffer in
-      fts_open(buffer.baseAddress, FTS_PHYSICAL | FTS_NOCHDIR | FTS_XDEV, nil)
+      fts_open(buffer.baseAddress!, FTS_PHYSICAL | FTS_NOCHDIR | FTS_XDEV, nil)
     }
     guard let stream else { return ([:], [root]) }
     defer { fts_close(stream) }
@@ -193,12 +196,12 @@ public nonisolated enum DiskUsage {
 
     /// The full path. Allocates a String, so visitors that only need the name or the size should not ask for it on
     /// every file.
-    public var path: String { String(cString: pointer.pointee.fts_path) }
+    public var path: String { String(cString: pointer.pointee.fts_path!) }
 
     /// The last path component.
     public var name: String {
       let entry = pointer.pointee
-      return String(cString: entry.fts_path + Int(entry.fts_pathlen) - Int(entry.fts_namelen))
+      return String(cString: entry.fts_path! + Int(entry.fts_pathlen) - Int(entry.fts_namelen))
     }
 
     /// Depth below the walk's root (the root itself is 0).
@@ -267,7 +270,7 @@ public nonisolated enum DiskUsage {
 
     /// APFS's clone bookkeeping for this file, or nil where the volume does not keep it: whether it may share
     /// blocks, how many are its own, and the id its pure clones share.
-    public var cloneInfo: CloneInfo? { DiskUsage.cloneInfo(atPath: pointer.pointee.fts_path) }
+    public var cloneInfo: CloneInfo? { DiskUsage.cloneInfo(atPath: pointer.pointee.fts_path!) }
   }
   #endif
 
@@ -368,7 +371,7 @@ public nonisolated enum DiskUsage {
     defer { arguments.forEach { free($0) } }
 
     let stream = arguments.withUnsafeBufferPointer { buffer in
-      fts_open(buffer.baseAddress, FTS_PHYSICAL | FTS_NOCHDIR | FTS_XDEV, nil)
+      fts_open(buffer.baseAddress!, FTS_PHYSICAL | FTS_NOCHDIR | FTS_XDEV, nil)
     }
     guard let stream else { return }
     defer { fts_close(stream) }

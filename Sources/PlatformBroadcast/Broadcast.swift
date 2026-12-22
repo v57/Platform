@@ -7,7 +7,7 @@ import Foundation
 /// Messages between the processes of one user on one machine: a name and a few strings, delivered to every process
 /// observing that name (an app and its command-line helper, a debug hook driven from a shell). The Mac's
 /// `DistributedNotificationCenter`; on Linux a Unix datagram socket per observer in a folder of the user's runtime
-/// directory (`$XDG_RUNTIME_DIR/v57-broadcast/<name>/`); nothing is delivered on iOS.
+/// directory (`$XDG_RUNTIME_DIR/v57-broadcast/<name>/`); nothing is delivered on iOS and Android.
 ///
 /// ```swift
 /// let observation = Broadcast.observe("dev.v57.dev.agent.reply") { info in print(info["answer"] ?? "") }

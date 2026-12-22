@@ -46,7 +46,7 @@ products += [.library(name: "PlatformMedia", targets: ["PlatformMedia"])]
 targets += [
   .target(name: "CFTS"),
   .target(
-    name: "PlatformDiskUsage", dependencies: [.target(name: "CFTS", condition: .when(platforms: [.linux]))],
+    name: "PlatformDiskUsage", dependencies: [.target(name: "CFTS", condition: .when(platforms: [.linux, .android]))],
     swiftSettings: library),
   .testTarget(name: "PlatformDiskUsageTests", dependencies: ["PlatformDiskUsage"], swiftSettings: library),
 ]
@@ -57,9 +57,12 @@ targets += [.target(name: "PlatformLanguageModel", swiftSettings: library)]
 products += [.library(name: "PlatformLanguageModel", targets: ["PlatformLanguageModel"])]
 
 // Images: an image file's pixel size and its picture scaled down as RGBA (ImageIO on Apple platforms, GdkPixbuf on
-// Linux).
+// Linux, the NDK's AImageDecoder on Android).
 targets += [
-  .target(name: "PlatformImage", swiftSettings: library),
+  .target(name: "CAndroidImage"),
+  .target(
+    name: "PlatformImage", dependencies: [.target(name: "CAndroidImage", condition: .when(platforms: [.android]))],
+    swiftSettings: library),
   .testTarget(name: "PlatformImageTests", dependencies: ["PlatformImage"], swiftSettings: library),
 ]
 products += [.library(name: "PlatformImage", targets: ["PlatformImage"])]

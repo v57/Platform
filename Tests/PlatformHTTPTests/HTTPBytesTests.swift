@@ -9,6 +9,8 @@ import Testing
   import Darwin
 #elseif os(Linux)
   import Glibc
+#elseif os(Android)
+  import Android
 #elseif os(Windows)
   import WinSDK
 #endif
@@ -51,7 +53,7 @@ final class OneShotServer: @unchecked Sendable {
       guard WSAStartup(0x0202, &startup) == 0 else { return nil }
       let fd = socket(AF_INET, SOCK_STREAM, 0)
       guard fd != SOCKET.max else { return nil }
-    #elseif canImport(Darwin)
+    #elseif canImport(Darwin) || os(Android)
       let fd = socket(AF_INET, SOCK_STREAM, 0)
       guard fd >= 0 else { return nil }
     #else

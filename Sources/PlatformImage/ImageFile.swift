@@ -5,6 +5,8 @@ import Foundation
   import ImageIO
 #elseif os(Linux)
   import CGdkPixbuf
+#elseif os(Android)
+  import CAndroidImage
 #endif
 
 /// Decoded pixels: RGBA, 8 bits a channel, premultiplied by alpha, sRGB, rows top to bottom with no padding — what a
@@ -37,7 +39,7 @@ public struct ImageFileError: Error, CustomStringConvertible, Sendable {
 
 /// Image files (PNG, JPEG, HEIC on Apple platforms, WebP where the system reads it) without the platform's image
 /// types: their pixel size, their pictures scaled down for display, and pictures written as PNG or JPEG. ImageIO on
-/// Apple platforms, GdkPixbuf on Linux.
+/// Apple platforms, GdkPixbuf on Linux, the NDK's decoder on Android (11 and later).
 ///
 /// ```swift
 /// if let picture = ImageFile.thumbnail(at: url, maxPixel: 600) { … picture.width, picture.rgba … }
@@ -57,6 +59,10 @@ public nonisolated enum ImageFile {
       var height: Int32 = 0
       guard gdk_pixbuf_get_file_info(url.path, &width, &height) != nil else { return nil }
       return (Int(width), Int(height))
+    #elseif os(Android)
+      var width: Int32 = 0
+      var height: Int32 = 0
+      return platform_image_size(url.path, &width, &height) ? (Int(width), Int(height)) : nil
     #else
       return nil
     #endif
@@ -90,6 +96,14 @@ public nonisolated enum ImageFile {
       let oriented = gdk_pixbuf_apply_embedded_orientation(pixbuf) ?? pixbuf
       defer { if oriented != pixbuf { g_object_unref(UnsafeMutableRawPointer(oriented)) } }
       return bitmap(of: oriented)
+    #elseif os(Android)
+      guard let (fullWidth, fullHeight) = pixelSize(at: url) else { return nil }
+      let scale = min(1, Double(maxPixel) / Double(max(fullWidth, fullHeight)))
+      let width = max(1, Int((Double(fullWidth) * scale).rounded()))
+      let height = max(1, Int((Double(fullHeight) * scale).rounded()))
+      var pixels = [UInt8](repeating: 0, count: width * height * 4)
+      guard platform_image_decode(url.path, Int32(width), Int32(height), &pixels) else { return nil }
+      return Bitmap(width: width, height: height, rgba: pixels)
     #else
       return nil
     #endif
@@ -159,6 +173,15 @@ public nonisolated enum ImageFile {
           throw ImageFileError(message)
         }
         guard saved != 0 else { throw ImageFileError("Can't write \(url.lastPathComponent).") }
+      }
+    #elseif os(Android)
+      let quality: Int32
+      switch format {
+      case .png: quality = -1
+      case .jpeg(let value): quality = Int32((min(max(value, 0), 1) * 100).rounded())
+      }
+      guard platform_image_write(url.path, bitmap.rgba, UInt32(bitmap.width), UInt32(bitmap.height), quality) else {
+        throw ImageFileError("Can't write \(url.lastPathComponent).")
       }
     #else
       throw ImageFileError("Writing pictures isn't available here.")
