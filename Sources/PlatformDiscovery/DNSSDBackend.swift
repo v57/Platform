@@ -214,10 +214,10 @@
       hasSuffix(suffix) ? String(dropLast(suffix.count)) : self
     }
   }
-#elseif !os(Linux)
+#elseif !os(Linux) && !os(Android)
   import Foundation
 
-  /// No DNS-SD here (Windows, Android): nothing is found or advertised.
+  /// No DNS-SD here (Windows): nothing is found or advertised.
   final class BrowserBackend: @unchecked Sendable {
     func start(type: String, domain: String?, peerToPeer: Bool, onChange: @escaping @Sendable ([DiscoveredService]) -> Void) {
       onChange([])

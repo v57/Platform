@@ -92,7 +92,7 @@ targets += [
 products += [.library(name: "PlatformWeb", targets: ["PlatformWeb"])]
 
 // Discovery: browsing and advertising DNS-SD (Bonjour) services on the local network (dns_sd on Apple platforms, the
-// avahi-daemon through libavahi-client on Linux).
+// avahi-daemon through libavahi-client on Linux; browsing only through NsdManager on Android).
 targets += [
   .target(name: "PlatformDiscovery", swiftSettings: library),
   .testTarget(name: "PlatformDiscoveryTests", dependencies: ["PlatformDiscovery"], swiftSettings: library),
@@ -153,9 +153,9 @@ for target in package.targets where target.name == "PlatformLanguages" {
 }
 #endif
 #if V57_ANDROID
-// PlatformSystem reads the device's name and Android version, and PlatformPower keeps the screen on, through
-// SwiftUIPortability's AndroidDevice.
-for target in package.targets where ["PlatformSystem", "PlatformPower"].contains(target.name) {
+// PlatformSystem reads the device's name and Android version, PlatformPower keeps the screen on and PlatformDiscovery
+// browses, through SwiftUIPortability's AndroidDevice.
+for target in package.targets where ["PlatformSystem", "PlatformPower", "PlatformDiscovery"].contains(target.name) {
   target.dependencies.append(.product(name: "SwiftUIPortability", package: "SwiftUI"))
 }
 #endif

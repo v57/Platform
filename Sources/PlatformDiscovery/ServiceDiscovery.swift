@@ -47,7 +47,8 @@ public enum ServiceAdvertiserEvent: Equatable, Sendable {
 }
 
 /// Lists the services of one type on the local network as they come and go (each resolved to a host and port):
-/// dns_sd on Apple platforms, the avahi-daemon on Linux (none found, without an error, where it doesn't run).
+/// dns_sd on Apple platforms, the avahi-daemon on Linux (none found, without an error, where it doesn't run),
+/// NsdManager on Android.
 ///
 /// ```swift
 /// let browser = ServiceBrowser(type: "_v57remote._udp")
