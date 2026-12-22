@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(Android)
+import Android
+#endif
 
 #if canImport(Network) && canImport(Darwin)
 import Network
@@ -55,10 +58,36 @@ public final class NetworkMonitor: @unchecked Sendable {
     let type = (try? String(contentsOfFile: folder + "/type", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
     if type == "1", FileManager.default.fileExists(atPath: folder + "/device") { return .ethernet }
     return .other
+    #elseif os(Android)
+    // Android keeps its routes from apps: the interfaces that are up and have an address tell enough.
+    let names = Self.activeInterfaces()
+    func has(_ prefixes: String...) -> Bool { names.contains { name in prefixes.contains { name.hasPrefix($0) } } }
+    if has("eth") { return .ethernet }
+    if has("wlan") { return .wifi }
+    if has("rmnet", "ccmni", "wwan") { return .cellular }
+    return names.isEmpty ? nil : .other
     #else
     return nil
     #endif
   }
+
+  #if os(Android)
+  private static func activeInterfaces() -> Set<String> {
+    var list: UnsafeMutablePointer<ifaddrs>?
+    guard getifaddrs(&list) == 0, let first = list else { return [] }
+    defer { freeifaddrs(list) }
+    var names: Set<String> = []
+    for entry in sequence(first: first, next: { $0.pointee.ifa_next }) {
+      guard let address = entry.pointee.ifa_addr, let name = entry.pointee.ifa_name else { continue }
+      // IFF_RUNNING and IFF_LOOPBACK, which Bionic declares as an enum
+      let flags = Int32(bitPattern: entry.pointee.ifa_flags), family = Int32(address.pointee.sa_family)
+      guard flags & 0x40 != 0, flags & 0x8 == 0, family == AF_INET || family == AF_INET6
+      else { continue }
+      names.insert(String(cString: name))
+    }
+    return names
+  }
+  #endif
 
   #if os(Linux)
   /// The interface of the IPv4 default route (destination 00000000), else of an IPv6 one

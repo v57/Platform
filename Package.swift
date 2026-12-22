@@ -135,7 +135,7 @@ let package = Package(
   targets: targets
 )
 
-#if os(Linux) || os(Windows)
+#if os(Linux) || os(Windows) || V57_ANDROID
 // Off Apple platforms SwiftUI (PlatformMedia's video view, PlatformLanguages' text lookup) is v57/SwiftUI: GitHub's main branch, or the checkout next
 // to this one with `V57_LOCAL=1`.
 package.dependencies.append(
@@ -147,6 +147,13 @@ for target in package.targets where ["PlatformMedia", "PlatformWeb", "PlatformCa
 // PlatformLanguages checks downloaded files' SHA-256 with CryptoKit: v57/SwiftUI's stand-in (swift-crypto).
 for target in package.targets where target.name == "PlatformLanguages" {
   target.dependencies.append(.product(name: "CryptoKit", package: "SwiftUI"))
+}
+#endif
+#if V57_ANDROID
+// PlatformSystem reads the device's name and Android version, and PlatformPower keeps the screen on, through
+// SwiftUIPortability's AndroidDevice.
+for target in package.targets where ["PlatformSystem", "PlatformPower"].contains(target.name) {
+  target.dependencies.append(.product(name: "SwiftUIPortability", package: "SwiftUI"))
 }
 #endif
 #if os(Windows)

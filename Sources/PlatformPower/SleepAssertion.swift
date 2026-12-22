@@ -4,10 +4,12 @@ import Foundation
 import IOKit.pwr_mgt
 #elseif os(iOS) || os(visionOS)
 import UIKit
+#elseif os(Android)
+import SwiftUIPortability
 #endif
 
 /// Keeps the device from sleeping while it's held: an IOKit power assertion on macOS, the idle timer on iOS, a logind
-/// inhibitor lock (`systemd-inhibit`) on Linux. Releasing it (or `release()`) lets the device sleep again.
+/// inhibitor lock (`systemd-inhibit`) on Linux, the screen kept on while the app shows on Android. Releasing it (or `release()`) lets the device sleep again.
 ///
 ///     let awake = SleepAssertion(.idleSleep, reason: "Sharing this Mac's internet")
 ///     ...
@@ -23,7 +25,7 @@ import UIKit
   public let kind: Kind
   public let reason: String
   private var cleanup: Cleanup?
-  #if os(iOS) || os(visionOS)
+  #if os(iOS) || os(visionOS) || os(Android)
   private static var holders = 0
   #endif
 
@@ -46,6 +48,13 @@ import UIKit
     cleanup = Cleanup {
       Self.holders -= 1
       if Self.holders == 0 { UIApplication.shared.isIdleTimerDisabled = false }
+    }
+    #elseif os(Android)
+    guard AndroidDevice.keepScreenOn(true) else { return nil }
+    Self.holders += 1
+    cleanup = Cleanup {
+      Self.holders -= 1
+      if Self.holders == 0 { AndroidDevice.keepScreenOn(false) }
     }
     #elseif os(Linux)
     guard let process = Self.inhibit(kind, reason: reason) else { return nil }

@@ -4,6 +4,9 @@ import Foundation
 import Darwin
 #elseif canImport(Glibc)
 import Glibc
+#elseif canImport(Android)
+import Android
+import SwiftUIPortability
 #elseif os(Windows)
 import WinSDK
 #endif
@@ -12,7 +15,7 @@ import UIKit
 #endif
 
 /// What the device is and how busy it is, for apps that report it (Hub's device descriptions): its name, model, CPU,
-/// memory and storage. Mach and sysctl on Apple platforms, /proc and /sys on Linux.
+/// memory and storage. Mach and sysctl on Apple platforms, /proc and /sys on Linux and (what it lets apps read) Android.
 public enum SystemInfo {
   /// The name the user gave this device: macOS's computer name, iOS's device name, Linux's pretty host name
   /// (`hostnamectl --pretty`), else the host name.
@@ -23,6 +26,8 @@ public enum SystemInfo {
     UIDevice.current.name
     #elseif os(Linux)
     machineInfo("PRETTY_HOSTNAME") ?? hostName
+    #elseif os(Android)
+    AndroidDevice.name
     #else
     hostName
     #endif
@@ -53,6 +58,9 @@ public enum SystemInfo {
       let value = line.dropFirst("VERSION_ID=".count).trimmingCharacters(in: CharacterSet(charactersIn: "\"' "))
       if !value.isEmpty { return value }
     }
+    #elseif os(Android)
+    // Foundation reports the kernel's version.
+    if !AndroidDevice.systemVersion.isEmpty { return AndroidDevice.systemVersion }
     #endif
     let version = ProcessInfo.processInfo.operatingSystemVersion
     return "\(version.majorVersion).\(version.minorVersion)" + (version.patchVersion > 0 ? ".\(version.patchVersion)" : "")
@@ -69,6 +77,8 @@ public enum SystemInfo {
     sysctl("hw.machine")
     #elseif os(Linux)
     ["/proc/device-tree/model", "/sys/devices/virtual/dmi/id/product_name"].lazy.compactMap { read($0) }.first
+    #elseif os(Android)
+    AndroidDevice.model
     #else
     nil
     #endif
@@ -78,7 +88,7 @@ public enum SystemInfo {
   public static var cpuModel: String? {
     #if canImport(Darwin)
     sysctl("machdep.cpu.brand_string")
-    #elseif os(Linux)
+    #elseif os(Linux) || os(Android)
     guard let info = read("/proc/cpuinfo") else { return nil }
     for key in ["model name", "Model", "Hardware"] {
       for line in info.split(separator: "\n") where line.hasPrefix(key) {
@@ -106,7 +116,7 @@ public enum SystemInfo {
     guard result == KERN_SUCCESS else { return nil }
     let pages = Int64(stats.active_count) + Int64(stats.wire_count) + Int64(stats.compressor_page_count)
     return pages * Int64(getpagesize())
-    #elseif os(Linux)
+    #elseif os(Linux) || os(Android)
     guard let info = read("/proc/meminfo") else { return nil }
     func kilobytes(_ key: String) -> Int64? {
       guard let line = info.split(separator: "\n").first(where: { $0.hasPrefix(key + ":") }) else { return nil }
@@ -136,7 +146,7 @@ public enum SystemInfo {
       let total = values.volumeTotalCapacity
     else { return nil }
     return (values.volumeAvailableCapacityForImportantUsage ?? 0, Int64(total))
-    #elseif os(Linux)
+    #elseif os(Linux) || os(Android)
     var stats = statvfs()
     guard statvfs(url.path, &stats) == 0 else { return nil }
     let block = Int64(stats.f_frsize)
@@ -157,7 +167,7 @@ public enum SystemInfo {
     case .critical: .critical
     @unknown default: .nominal
     }
-    #elseif os(Linux)
+    #elseif os(Linux) || os(Android)
     var state = ThermalState.nominal
     let root = "/sys/class/thermal"
     for zone in (try? FileManager.default.contentsOfDirectory(atPath: root)) ?? [] where zone.hasPrefix("thermal_zone") {
@@ -188,7 +198,7 @@ public enum SystemInfo {
   }
   #endif
 
-  #if os(Linux)
+  #if os(Linux) || os(Android)
   /// A small text file, trimmed (device-tree strings end in NUL)
   static func read(_ path: String) -> String? {
     guard let data = FileManager.default.contents(atPath: path) else { return nil }
@@ -256,7 +266,7 @@ public final class CPULoad: @unchecked Sendable {
     let user = Double(info.cpu_ticks.0), system = Double(info.cpu_ticks.1)
     let idle = Double(info.cpu_ticks.2), nice = Double(info.cpu_ticks.3)
     return (user + system + nice, user + system + idle + nice)
-    #elseif os(Linux)
+    #elseif os(Linux) || os(Android)
     // cpu  user nice system idle iowait irq softirq steal ...
     guard let stat = SystemInfo.read("/proc/stat"), let line = stat.split(separator: "\n").first,
       line.hasPrefix("cpu ")
