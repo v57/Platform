@@ -5,7 +5,7 @@ import SwiftUI
 #endif
 
 /// Shows a `PlatformWebPage`, filling the room it's offered. A WKWebView on Apple platforms; a WebKitGTK view placed
-/// over the window on Linux (drawn above SwiftUI's own drawing, as native views are elsewhere).
+/// over the window on Linux (drawn above SwiftUI's own drawing, as native views are elsewhere); Android's WebView.
 public struct PlatformWebView: View {
   let page: PlatformWebPage
 
@@ -36,6 +36,11 @@ public struct PlatformWebView: View {
     func sizeThatFits(_ proposal: ProposedViewSize, widget: OpaquePointer, context: Context) -> CGSize? {
       proposal.replacingUnspecifiedDimensions(by: CGSize(width: 320, height: 240))
     }
+  }
+#elseif os(Android)
+  private struct NativeWebView: View {
+    let engine: WebEngine
+    var body: some View { AndroidWebView(page: engine.web) }
   }
 #else
   private struct NativeWebView: View {

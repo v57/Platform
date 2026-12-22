@@ -1,7 +1,7 @@
-#if !canImport(WebKit) && !os(Linux)
+#if !canImport(WebKit) && !os(Linux) && !os(Android)
   import Foundation
 
-  /// No web engine here (Windows, Android): the page keeps the address it was given and shows nothing.
+  /// No web engine here (Windows): the page keeps the address it was given and shows nothing.
   @MainActor
   final class WebEngine {
     weak var page: PlatformWebPage?

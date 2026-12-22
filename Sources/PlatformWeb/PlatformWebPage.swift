@@ -29,7 +29,8 @@ public struct PlatformWebError: Error, CustomStringConvertible, Sendable {
 }
 
 /// A web page: its address, title and loading state (observable), navigation and JavaScript. Show it with
-/// `PlatformWebView`. WKWebView on Apple platforms, WebKitGTK on Linux (`apt install libwebkit2gtk-4.1-0`).
+/// `PlatformWebView`. WKWebView on Apple platforms, WebKitGTK on Linux (`apt install libwebkit2gtk-4.1-0`), WebView on
+/// Android.
 ///
 /// ```swift
 /// @State private var page = PlatformWebPage()
