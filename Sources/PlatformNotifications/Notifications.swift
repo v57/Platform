@@ -2,11 +2,14 @@ import Foundation
 
 #if canImport(UserNotifications) && !os(tvOS)
 import UserNotifications
+#elseif os(Android)
+import SwiftUIPortability
 #endif
 
 /// A notification this device shows by itself, with no push service: the app (or one of its extensions) posts it when
-/// something it follows happens. UserNotifications on macOS, iOS and visionOS; not on Linux, Windows or Android yet
-/// (`isSupported` is false there and `post` throws).
+/// something it follows happens. UserNotifications on macOS, iOS and visionOS, NotificationManager on Android
+/// (the app's manifest names `POST_NOTIFICATIONS`); not on Linux or Windows yet (`isSupported` is false there and `post`
+/// throws).
 public struct UserNotification: Sendable, Hashable {
   /// Posting again with the same id replaces the one shown
   public var id: String
@@ -54,7 +57,7 @@ public enum UserNotificationError: Error, LocalizedError {
 
 public enum UserNotifications {
   public static var isSupported: Bool {
-    #if canImport(UserNotifications) && !os(tvOS)
+    #if (canImport(UserNotifications) && !os(tvOS)) || os(Android)
     true
     #else
     false
@@ -70,6 +73,12 @@ public enum UserNotifications {
     case .denied: return .denied
     default: return .allowed
     }
+    #elseif os(Android)
+    switch AndroidServices.call("notifications.permission")?[0] {
+    case "allowed": return .allowed
+    case "notAsked": return .notAsked
+    default: return .denied
+    }
     #else
     return .denied
     #endif
@@ -81,6 +90,8 @@ public enum UserNotifications {
   public static func requestPermission() async -> Bool {
     #if canImport(UserNotifications) && !os(tvOS)
     (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+    #elseif os(Android)
+    await AndroidServices.request("notifications.request")?[0] == "1"
     #else
     false
     #endif
@@ -101,6 +112,10 @@ public enum UserNotifications {
     }
     let request = UNNotificationRequest(identifier: notification.id, content: content, trigger: nil)
     try await UNUserNotificationCenter.current().add(request)
+    #elseif os(Android)
+    let info = notification.info.flatMap { [$0.key, $0.value] }
+    let fields = [notification.id, notification.title, notification.subtitle ?? "", notification.body, notification.thread ?? ""] + info
+    guard AndroidServices.call("notifications.post", fields, bytes: notification.image) != nil else { throw UserNotificationError.unsupported }
     #else
     throw UserNotificationError.unsupported
     #endif
@@ -114,6 +129,14 @@ public enum UserNotifications {
     #if canImport(UserNotifications) && !os(tvOS)
     Delegate.shared.open = handler
     UNUserNotificationCenter.current().delegate = Delegate.shared
+    #elseif os(Android)
+    let listener = AndroidServices.listen { message in
+      var info: [String: String] = [:]
+      for index in stride(from: 0, to: message.fields.count - 1, by: 2) { info[message.fields[index]] = message.fields[index + 1] }
+      let received = info
+      Task { @MainActor in handler(received) }
+    }
+    AndroidServices.call("notifications.onOpen", [String(listener)])
     #endif
   }
 
