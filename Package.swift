@@ -60,7 +60,7 @@ targets += [.target(name: "PlatformLanguageModel", swiftSettings: library)]
 products += [.library(name: "PlatformLanguageModel", targets: ["PlatformLanguageModel"])]
 
 // Images: an image file's pixel size and its picture scaled down as RGBA (ImageIO on Apple platforms, GdkPixbuf on
-// Linux, the NDK's AImageDecoder on Android).
+// Linux, the NDK's AImageDecoder on Android), and pictures made into other formats (Android only: apps have ImageIO).
 targets += [
   .target(name: "CAndroidImage"),
   .target(
