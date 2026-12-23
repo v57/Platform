@@ -91,12 +91,28 @@ import Foundation
     }
   }
 #else
-  /// Writes encoded frames into fragmented MP4: no writer on this platform yet, so no fragments come.
+  /// Writes encoded H.264 or HEVC frames, as they are, into fragmented MP4: an initialization fragment, then one media
+  /// fragment per `segmentDuration` that starts at a keyframe. An initialization fragment followed by media fragments,
+  /// written one after the other, is a playable MP4 file. Frames before the first keyframe are skipped; a change of
+  /// parameter sets (another picture size) starts over with a new initialization fragment.
   public final class FragmentedMP4Writer: @unchecked Sendable {
     public let segmentDuration: Double
+    /// Called on the thread that appends, in order
     public var onFragment: (@Sendable (MP4Fragment) -> Void)?
-    public init(segmentDuration: Double = 1) { self.segmentDuration = segmentDuration }
-    public func append(_ frame: EncodedVideoFrame) {}
-    public func finish() {}
+    private let lock = NSLock()
+    private var muxer: FragmentedMP4Muxer
+
+    public init(segmentDuration: Double = 1) {
+      self.segmentDuration = segmentDuration
+      muxer = FragmentedMP4Muxer(segmentDuration: segmentDuration)
+    }
+
+    public func append(_ frame: EncodedVideoFrame) {
+      lock.withLock { muxer.append(frame).forEach { onFragment?($0) } }
+    }
+
+    public func finish() {
+      lock.withLock { muxer.finish().map { onFragment?($0) } }
+    }
   }
 #endif

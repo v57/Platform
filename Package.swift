@@ -101,9 +101,13 @@ products += [.library(name: "PlatformDiscovery", targets: ["PlatformDiscovery"])
 
 // Camera: capture from a camera (AVCaptureSession), H.264 encoding (VideoToolbox), fragmented MP4 (AVAssetWriter's HLS
 // profile), a live H.264 view (AVSampleBufferDisplayLayer), motion detection by frame differencing, and `CameraFeed`, what
-// a running camera offers to a HomeKit accessory server; no capture or encoding on Linux yet (it says so).
+// a running camera offers to a HomeKit accessory server. On Android the NDK's camera and MediaCodec, and an MP4 writer of
+// its own; no capture or encoding on Linux yet (it says so).
 targets += [
-  .target(name: "PlatformCamera", swiftSettings: library),
+  .target(name: "CAndroidCamera", linkerSettings: ["camera2ndk", "mediandk", "nativewindow"].map { .linkedLibrary($0, .when(platforms: [.android])) }),
+  .target(
+    name: "PlatformCamera", dependencies: [.target(name: "CAndroidCamera", condition: .when(platforms: [.android]))],
+    swiftSettings: library),
   .testTarget(name: "PlatformCameraTests", dependencies: ["PlatformCamera"], swiftSettings: library),
 ]
 products += [.library(name: "PlatformCamera", targets: ["PlatformCamera"])]
@@ -154,8 +158,13 @@ for target in package.targets where target.name == "PlatformLanguages" {
 #endif
 #if V57_ANDROID
 // PlatformSystem reads the device's name and Android version, PlatformPower keeps the screen on and PlatformDiscovery
-// browses, through SwiftUIPortability's AndroidDevice.
-for target in package.targets where ["PlatformSystem", "PlatformPower", "PlatformDiscovery"].contains(target.name) {
+// browses through SwiftUIPortability's AndroidDevice; the others call Android's services through its AndroidServices.
+for target in package.targets
+where [
+  "PlatformSystem", "PlatformPower", "PlatformDiscovery", "PlatformNotifications", "PlatformScan", "PlatformMedia", "PlatformCamera",
+  "PlatformImage", "PlatformSpeech", "PlatformVPN",
+]
+  .contains(target.name) {
   target.dependencies.append(.product(name: "SwiftUIPortability", package: "SwiftUI"))
 }
 #endif

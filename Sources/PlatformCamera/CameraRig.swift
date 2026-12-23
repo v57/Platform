@@ -692,7 +692,7 @@ public struct CameraConfiguration: Sendable, Hashable {
       onFrame?(device, CameraFrame(pixelBuffer: pixelBuffer, time: time))
     }
   }
-#else
+#elseif !os(Android)
   /// Captures from this device's cameras: no backend on this platform yet, so `run` throws `CameraError.unavailable`.
   public final class CameraRig: @unchecked Sendable {
     public static var maximumCameras: Int { 0 }

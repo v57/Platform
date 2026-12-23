@@ -183,6 +183,7 @@ import Testing
       #expect(duration > 2)
       let tracks = try await asset.loadTracks(withMediaType: .video)
       #expect(tracks.count == 1)
+      try await clipFromTheMiddleStartsAtZero(written)
     }
   }
 
@@ -206,6 +207,61 @@ import Testing
       #expect(CMFormatDescriptionGetMediaSubType(description) == kCMVideoCodecType_HEVC)
       #expect(first.sampleBuffer(description: description) != nil)
     }
+  }
+
+  /// The MP4 writer for systems without AVAssetWriter, read back by AVFoundation.
+  @Suite struct MuxerTests {
+    @Test(arguments: [VideoCodec.h264, .hevc]) func writesWhatAVFoundationReads(_ codec: VideoCodec) async throws {
+      let encoder = try VideoEncoder(format: VideoFormat(width: 320, height: 240, fps: 15, bitrate: 300_000, codec: codec))
+      let frames = Collector<EncodedVideoFrame>()
+      encoder.onFrame = { frames.append($0) }
+      for index in 0..<50 {
+        encoder.encode(EncodingTests().frame(index))
+        try await Task.sleep(for: .milliseconds(5))
+      }
+      encoder.invalidate()
+      try await Task.sleep(for: .milliseconds(300))
+
+      var muxer = FragmentedMP4Muxer(segmentDuration: 1)
+      var fragments = frames.items.flatMap { muxer.append($0) }
+      fragments += [muxer.finish()].compactMap { $0 }
+      #expect(fragments.first?.kind == .initialization)
+      #expect(fragments.filter { $0.kind == .media }.count >= 3)
+      let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).mp4")
+      defer { try? FileManager.default.removeItem(at: file) }
+      try fragments.reduce(Data()) { $0 + $1.data }.write(to: file)
+      let asset = AVURLAsset(url: file)
+      let track = try #require(try await asset.loadTracks(withMediaType: .video).first)
+      #expect(try await track.load(.naturalSize) == CGSize(width: 320, height: 240))
+      #expect(abs(try await asset.load(.duration).seconds - Double(frames.items.count) / 15) < 0.1)
+      let reader = try AVAssetReader(asset: asset)
+      let output = AVAssetReaderTrackOutput(
+        track: track, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange])
+      reader.add(output)
+      reader.startReading()
+      var decoded = 0
+      while let sample = output.copyNextSampleBuffer() { if CMSampleBufferGetImageBuffer(sample) != nil { decoded += 1 } }
+      #expect(reader.status == .completed)
+      #expect(decoded == frames.items.count)
+      try await clipFromTheMiddleStartsAtZero(fragments)
+    }
+  }
+
+  /// A clip cut from a running stream (without its first segment) starts at 0 once its segments moved back.
+  func clipFromTheMiddleStartsAtZero(_ fragments: [MP4Fragment]) async throws {
+    let media = fragments.filter { $0.kind == .media }
+    #expect(fragments[0].decodeTime == nil)
+    let start = try #require(media[1].decodeTime)
+    #expect(start > 0)
+    let clip = media.dropFirst().map { $0.movedBack(by: start) }
+    #expect(clip.first?.decodeTime == 0)
+    let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).mp4")
+    defer { try? FileManager.default.removeItem(at: file) }
+    try clip.reduce(fragments[0].data) { $0 + $1.data }.write(to: file)
+    let track = try #require(try await AVURLAsset(url: file).loadTracks(withMediaType: .video).first)
+    let range = try await track.load(.timeRange)
+    #expect(range.start.seconds < 0.1)
+    #expect(abs(range.duration.seconds - clip.reduce(0) { $0 + $1.duration }) < 0.15)
   }
 
   final class Collector<Item: Sendable>: @unchecked Sendable {

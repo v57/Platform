@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Shows a live H.264 or HEVC stream frame by frame as it arrives, without buffering: `enqueue` the frames, put a
-/// `CameraVideoView` on screen. AVSampleBufferDisplayLayer on Apple platforms; nothing on Linux yet.
+/// `CameraVideoView` on screen. AVSampleBufferDisplayLayer on Apple platforms, MediaCodec drawing into
+/// a native surface on Android; nothing on Linux yet.
 public final class CameraVideoRenderer: @unchecked Sendable {
   #if canImport(AVFoundation)
     let layer: AVSampleBufferDisplayLayer
@@ -47,6 +48,13 @@ public final class CameraVideoRenderer: @unchecked Sendable {
       }
       output.flush(removingDisplayedImage: true, completionHandler: nil)
     }
+  #elseif os(Android)
+    let picture: AndroidPicture
+    @MainActor public init() { picture = AndroidPicture() }
+    /// Shows `frame` now; frames before the first keyframe (and after an error, until the next one) are skipped
+    public func enqueue(_ frame: EncodedVideoFrame) { picture.decoder.enqueue(frame) }
+    /// Clears the picture, for another stream
+    public func reset() { picture.decoder.reset() }
   #else
     public init() {}
     public func enqueue(_ frame: EncodedVideoFrame) {}
@@ -63,6 +71,8 @@ public struct CameraVideoView: View {
   public var body: some View {
     #if canImport(AVFoundation)
       LayerView(layer: renderer.layer).background(Color.black)
+    #elseif os(Android)
+      AndroidPictureView(picture: renderer.picture)
     #else
       Color.black.overlay(Text("Live video isn’t supported on this platform yet.").foregroundStyle(.white))
     #endif

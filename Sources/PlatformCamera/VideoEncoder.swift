@@ -214,7 +214,7 @@ import Foundation
       return sample
     }
   }
-#else
+#elseif !os(Android)
   /// Encodes captured frames to H.264 or HEVC: no encoder on this platform yet, so `init` throws
   /// `CameraError.unavailable`.
   public final class VideoEncoder: @unchecked Sendable {

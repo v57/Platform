@@ -147,7 +147,7 @@ public enum CameraAccess: Sendable {
     /// The default camera's id
     public static var defaultDeviceID: String? { defaultDevice()?.uniqueID }
   }
-#else
+#elseif !os(Android)
   /// One captured picture (no camera backend on this platform yet).
   public struct CameraFrame: Sendable {
     public let time: Double
