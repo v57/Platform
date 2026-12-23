@@ -70,6 +70,16 @@ targets += [
 ]
 products += [.library(name: "PlatformImage", targets: ["PlatformImage"])]
 
+// Speech: a text read aloud into a sound file, and the language a text is in (Android's TextToSpeech and TextClassifier;
+// not on the other platforms yet, which say so).
+targets += [.target(name: "PlatformSpeech", swiftSettings: library)]
+products += [.library(name: "PlatformSpeech", targets: ["PlatformSpeech"])]
+
+// VPN: the device's tunnel for an app that makes a private network of its own (Android's VpnService; not on the others,
+// which run tunnels in an extension or a service).
+targets += [.target(name: "PlatformVPN", swiftSettings: library)]
+products += [.library(name: "PlatformVPN", targets: ["PlatformVPN"])]
+
 // Broadcast: named messages of a few strings between one user's processes (DistributedNotificationCenter on the Mac,
 // Unix datagram sockets in $XDG_RUNTIME_DIR on Linux).
 targets += [
