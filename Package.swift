@@ -33,10 +33,13 @@ products += [.library(name: "PlatformSystem", targets: ["PlatformSystem"])]
 
 // Media: a player engine (open, transport, rate, volume, audio and subtitle tracks, time and end events) and its
 // SwiftUI video view, on AVFoundation on Apple platforms, GStreamer (playbin) on Linux and Media Foundation on
-// Windows; and Now Playing (the media keys and the system's media controls) on MediaPlayer, or MPRIS over D-Bus on
-// Linux.
+// Windows; Now Playing (the media keys and the system's media controls) on MediaPlayer, MPRIS over D-Bus on Linux or a
+// MediaSession on Android; and conversions of videos and sounds (MediaCodec, Android only).
 targets += [
-  .target(name: "PlatformMedia", swiftSettings: library),
+  .target(name: "CAndroidMedia", linkerSettings: ["mediandk", "nativewindow"].map { .linkedLibrary($0, .when(platforms: [.android])) }),
+  .target(
+    name: "PlatformMedia", dependencies: [.target(name: "CAndroidMedia", condition: .when(platforms: [.android]))],
+    swiftSettings: library),
   .testTarget(name: "PlatformMediaTests", dependencies: ["PlatformMedia"], swiftSettings: library),
 ]
 products += [.library(name: "PlatformMedia", targets: ["PlatformMedia"])]
