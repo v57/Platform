@@ -57,6 +57,27 @@ public final class PlatformWebPage {
   /// Asked before every navigation (links, scripts, redirects; not `load` calls). Nil allows everything.
   @ObservationIgnored public var decidePolicy: (@MainActor (PlatformWebNavigation) -> PlatformWebPolicy)?
 
+  #if os(Android)
+    /// Calls from the page's scripts to the app. Only Android's engine has it yet.
+    public struct Bridge {
+      /// The only site whose pages (their main frame) get it
+      public var origin: URL
+      /// Runs in the page with `post(value)`, which gives a promise of the answer: `window.app = { save: x => post(x) }`
+      public var script: String
+      /// A call's value as JSON to its answer's JSON
+      public var answer: @MainActor (_ json: String) async throws -> String
+
+      public init(origin: URL, script: String, answer: @escaping @MainActor (_ json: String) async throws -> String) {
+        self.origin = origin
+        self.script = script
+        self.answer = answer
+      }
+    }
+
+    /// Set before loading the page.
+    @ObservationIgnored public var bridge: Bridge?
+  #endif
+
   @ObservationIgnored let engine = WebEngine()
 
   public init() {
