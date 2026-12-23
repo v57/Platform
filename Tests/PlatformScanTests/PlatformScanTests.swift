@@ -192,3 +192,41 @@ struct ScanLogicTests {
     }
   }
 #endif
+
+/// The page finder for systems without one: a drawn page, turned a little, on a darker table.
+struct PageEdgesTests {
+  /// A picture of `corners` (white) on a dark, uneven ground, with lines of "text" on the page.
+  static func picture(_ corners: [(Double, Double)]?, width: Int = 240, height: Int = 180) -> [UInt8] {
+    var rgba = [UInt8](repeating: 255, count: width * height * 4)
+    for y in 0..<height {
+      for x in 0..<width {
+        var value = 70 + (x * 7 + y * 13) % 11
+        if let corners {
+          let px = Double(x) / Double(width), py = Double(y) / Double(height)
+          let inside = (0..<4).allSatisfy { i in
+            let a = corners[i], b = corners[(i + 1) % 4]
+            return (b.0 - a.0) * (py - a.1) - (b.1 - a.1) * (px - a.0) > 0
+          }
+          if inside { value = y % 12 < 2 && x % 5 < 3 ? 120 : 225 }
+        }
+        for c in 0..<3 { rgba[(y * width + x) * 4 + c] = UInt8(value) }
+      }
+    }
+    return rgba
+  }
+
+  @Test(arguments: [
+    [(0.2, 0.1), (0.8, 0.12), (0.82, 0.9), (0.18, 0.88)],
+    [(0.3, 0.08), (0.88, 0.25), (0.72, 0.92), (0.12, 0.75)],
+  ])
+  func findsThePage(_ corners: [(Double, Double)]) throws {
+    let quad = try #require(PageEdges.quad(rgba: Self.picture(corners), width: 240, height: 180))
+    for (found, drawn) in zip(quad.corners, corners) {
+      #expect(abs(found.x - drawn.0) < 0.03 && abs(found.y - drawn.1) < 0.03, "\(found) for \(drawn)")
+    }
+  }
+
+  @Test func noPageNoQuad() {
+    #expect(PageEdges.quad(rgba: Self.picture(nil), width: 240, height: 180) == nil)
+  }
+}

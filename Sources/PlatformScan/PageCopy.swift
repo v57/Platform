@@ -4,11 +4,14 @@ import Foundation
   import CoreGraphics
   import CoreText
   import ImageIO
+#elseif os(Android)
+  import SwiftUIPortability
 #endif
 
 /// A copy of a document to give someone: a PDF of its pages with parts blacked out and a watermark across each page.
 /// Both are drawn into the pictures themselves, so the PDF holds nothing under a black box and the watermark can't be
-/// lifted off; the copy has no text layer. Core Graphics on Apple platforms; not on Linux or Windows yet.
+/// lifted off; the copy has no text layer. Core Graphics on Apple platforms, android.graphics on Android; not on
+/// Linux or Windows yet.
 ///
 /// ```swift
 /// let pdf = try PageCopy.pdf([.init(image: page, hidden: [numberBox])], watermark: "Copy for Acme Lettings · 7 Nov 2026")
@@ -27,7 +30,7 @@ public nonisolated enum PageCopy {
   }
 
   public static var isAvailable: Bool {
-    #if canImport(CoreText) && canImport(ImageIO)
+    #if (canImport(CoreText) && canImport(ImageIO)) || os(Android)
       true
     #else
       false
@@ -58,6 +61,22 @@ public nonisolated enum PageCopy {
       }
       pdf.closePDF()
       return output as Data
+    #elseif os(Android)
+      // Each page goes to a file on its way into the PDF: all of them in memory at once could be too much.
+      let folder = FileManager.default.temporaryDirectory.appendingPathComponent("copy-\(UUID().uuidString)")
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      defer { try? FileManager.default.removeItem(at: folder) }
+      let paths = try pages.enumerated().map { index, page in
+        let hidden = page.hidden.flatMap { [$0.x, $0.y, $0.width, $0.height].map { String($0) } }
+        guard let jpeg = AndroidServices.call(
+          "pages.copy", [watermark ?? "", String(maxPixel), String(quality)] + hidden, bytes: page.image)?.bytes
+        else { throw ScanError.notAnImage }
+        let file = folder.appendingPathComponent("\(index).jpg")
+        try jpeg.write(to: file)
+        return file.path
+      }
+      guard let pdf = AndroidServices.call("pages.copy", [title ?? ""] + paths)?.bytes else { throw ScanError("the pages couldn't be drawn") }
+      return pdf
     #else
       throw ScanError.unsupported
     #endif

@@ -10,10 +10,13 @@ import Foundation
   // v57/SwiftUI's CoreGraphics off Apple platforms (bitmap images and a PNG encoder).
   import CoreGraphics
 #endif
+#if os(Android)
+  import SwiftUIPortability
+#endif
 
 /// Reading photographed and scanned pages on the device: their text, where the page's corners are, and the page
-/// straightened and cleaned up. Vision and Core Image on Apple platforms; not on Linux or Windows yet
-/// (`isAvailable` says so). Nothing leaves the device.
+/// straightened and cleaned up. Vision and Core Image on Apple platforms. On Android everything but
+/// the text (`isAvailable`): no recognizer there works without a service of Google's. Not on Linux or Windows yet. Nothing leaves the device.
 ///
 /// ```swift
 /// let quad = try await PageScanner.edges(in: photo) ?? .full
@@ -21,6 +24,7 @@ import Foundation
 /// let lines = try await PageScanner.lines(in: page.data)
 /// ```
 public nonisolated enum PageScanner {
+  /// Whether it reads text.
   public static var isAvailable: Bool {
     #if canImport(Vision) && canImport(CoreImage)
       true
@@ -107,6 +111,11 @@ public nonisolated enum PageScanner {
         try handler.perform([rectangles])
         return rectangles.results?.first.map(quad)
       }
+    #elseif os(Android)
+      guard let small = AndroidServices.call("pictures.pixels", [String(PageEdges.side)], bytes: image), let pixels = small.bytes,
+        let width = Int(small[0]), let height = Int(small[1])
+      else { throw ScanError.notAnImage }
+      return PageEdges.quad(rgba: [UInt8](pixels), width: width, height: height)
     #else
       throw ScanError.unsupported
     #endif
@@ -154,6 +163,12 @@ public nonisolated enum PageScanner {
       }
       picture = picture.cropped(to: picture.extent.integral)
       return try encode(picture, quality: quality)
+    #elseif os(Android)
+      let corners = quad.corners.flatMap { [String($0.x), String($0.y)] }
+      guard let page = AndroidServices.call(
+        "pages.straighten", corners + [look.rawValue, String(maxPixel), String(quality)], bytes: image).flatMap(self.image)
+      else { throw ScanError.notAnImage }
+      return page
     #else
       throw ScanError.unsupported
     #endif
@@ -169,6 +184,8 @@ public nonisolated enum PageScanner {
       ]
       guard let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
       return jpeg(thumbnail, quality: quality)
+    #elseif os(Android)
+      return AndroidServices.call("pictures.convert", [String(maxPixel), "jpeg", String(quality)], bytes: image).flatMap(self.image)
     #else
       return nil
     #endif
@@ -184,10 +201,22 @@ public nonisolated enum PageScanner {
       else { return nil }
       let orientation = properties[kCGImagePropertyOrientation] as? Int ?? 1
       return orientation >= 5 ? (height, width) : (width, height)
+    #elseif os(Android)
+      guard let size = AndroidServices.call("pictures.size", bytes: image), let width = Int(size[0]), let height = Int(size[1])
+      else { return nil }
+      return (width, height)
     #else
       return nil
     #endif
   }
+
+  #if os(Android)
+    /// A JPEG answered with its size.
+    static func image(_ answer: AndroidServices.Message) -> PageImage? {
+      guard let data = answer.bytes, let width = Int(answer[0]), let height = Int(answer[1]) else { return nil }
+      return PageImage(data: data, width: width, height: height)
+    }
+  #endif
 
   #if canImport(Vision) && canImport(CoreImage)
     /// A picture the app drew (a rendered view) as a JPEG page.
