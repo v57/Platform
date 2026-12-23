@@ -3,7 +3,8 @@ import PlatformBroadcast
 import Testing
 
 @Suite struct BroadcastTests {
-  @Test func deliversToAnObserver() async throws {
+  /// Not on iOS and Android, where nothing is delivered.
+  @Test(.enabled(if: Self.delivers)) func deliversToAnObserver() async throws {
     let name = "dev.v57.platform.test.\(UUID().uuidString)"
     let messages = Broadcast.messages(named: name)
     let received = Task { () -> [String: String]? in
@@ -15,6 +16,14 @@ import Testing
     Broadcast.post(name, ["answer": "yes", Broadcast.objectKey: "status"])
     let info = try #require(await withTimeout { await received.value })
     #expect(info == ["answer": "yes", Broadcast.objectKey: "status"])
+  }
+
+  private static var delivers: Bool {
+    #if os(iOS) || os(Android)
+      false
+    #else
+      true
+    #endif
   }
 
   private func withTimeout(_ body: @escaping @Sendable () async -> [String: String]?) async -> [String: String]? {

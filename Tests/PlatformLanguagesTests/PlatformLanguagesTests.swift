@@ -128,6 +128,10 @@ import Testing
     let bundles = store.bundles(of: "de", sources: ["App", "Kit"])
     func lookUp(_ key: String) -> String {
       for bundle in bundles {
+        #if !canImport(Darwin)
+          // Foundation looks up by its own language there (English); SwiftUI takes the language's folder, as here.
+          let bundle = Bundle(url: bundle.bundleURL.appendingPathComponent("de.lproj")) ?? bundle
+        #endif
         let value = bundle.localizedString(forKey: key, value: "\u{0}", table: nil)
         if value != "\u{0}" { return value }
       }

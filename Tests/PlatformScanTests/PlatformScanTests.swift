@@ -25,7 +25,7 @@ struct ScanLogicTests {
     #expect(abs(joined[2].box.width - 0.81) < 0.001)
   }
 
-  #if !canImport(Vision)
+  #if !canImport(Vision) && !os(Android)
     @Test func withoutAReaderEachCallSaysSo() async throws {
       #expect(!PageScanner.isAvailable && !PDFPages.isAvailable)
       await #expect(throws: ScanError.self) { try await PageScanner.lines(in: Data([1, 2, 3])) }
